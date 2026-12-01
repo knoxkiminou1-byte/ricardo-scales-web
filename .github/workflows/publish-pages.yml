@@ -29,6 +29,19 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Patch router base into the build copy only (source repo untouched)
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          p = pathlib.Path("source/src/App.jsx")
+          t = p.read_text()
+          old = "<Router>"
+          new = '<Router basename={import.meta.env.BASE_URL.replace(/\\/$/, "")}>'
+          assert old in t, "Router tag not found"
+          t = t.replace(old, new, 1)
+          p.write_text(t)
+          print("router base patched")
+          PYEOF
       - name: Remove any stale committed build output
         run: rm -rf source/dist source/client/dist source/dist/public source/docs
       - name: Install dependencies
@@ -49,8 +62,8 @@ jobs:
             done
           fi
           test -n "$OUT" || { echo "No build output found"; ls source; exit 1; }
-          grep -rl '"/images/' "$OUT" | xargs -r sed -i "s|\"/images/|\"${PAGES_BASE}images/|g"
-          grep -rl '"/videos/' "$OUT" | xargs -r sed -i "s|\"/videos/|\"${PAGES_BASE}videos/|g"
+          grep -rl '"/images/' "$OUT/assets" | xargs -r sed -i "s|\"/images/|\"${PAGES_BASE}images/|g"
+          grep -rl '"/videos/' "$OUT/assets" | xargs -r sed -i "s|\"/videos/|\"${PAGES_BASE}videos/|g"
           cp "$OUT/index.html" "$OUT/404.html"
           touch "$OUT/.nojekyll"
           echo "OUT=$OUT" >> "$GITHUB_ENV"
